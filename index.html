@@ -1002,6 +1002,86 @@ footer{
   font-size: .85rem;
 }
 
+.bb-password-dialog {
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  box-shadow: 0 16px 48px rgba(0, 25, 50, .2);
+}
+
+.bb-password-dialog::backdrop {
+  background: rgba(15, 35, 55, .55);
+}
+
+.bb-password-dialog h2 {
+  color: var(--navy);
+  font-family: var(--serif);
+  font-size: 1.25rem;
+}
+
+.bb-password-dialog p {
+  margin-top: 10px;
+  font-size: .9rem;
+}
+
+.bb-password-dialog label {
+  display: block;
+  margin: 20px 0 7px;
+  color: var(--navy);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.bb-password-dialog input {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.bb-password-dialog input:focus {
+  outline: 2px solid var(--navy-soft);
+  outline-offset: 2px;
+}
+
+.bb-password-dialog .bb-password-error {
+  color: #a52c2c;
+  font-size: .82rem;
+}
+
+.bb-password-dialog .bb-password-error[hidden] {
+  display: none;
+}
+
+.bb-password-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.bb-password-actions button {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bb-password-actions button[type="submit"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fff;
+}
+
 @media(max-width:600px) {
   .bb-compose {
     padding: 19px;
@@ -1042,7 +1122,7 @@ footer{
       <span class="sec-label">COMMUNITY / α TEST</span>
       <h2 class="page-title">掲示板αテスト版</h2>
       <p class="page-lead">
-        自由に投稿・返信できるように開発している掲示板です。現在はαテスト版として運用しています。現在はまだセキュリティが整っていないため投稿、返信はできません。
+        αテスト版の掲示板です。投稿・返信の送信時に共通パスワードを入力してください。
       </p>
     </div>
 
@@ -1106,6 +1186,27 @@ footer{
   </div>
 </section>
 
+<dialog id="bb-password-dialog" class="bb-password-dialog" aria-labelledby="bb-password-title">
+  <form id="bb-password-form" autocomplete="off">
+    <h2 id="bb-password-title">投稿パスワード</h2>
+    <p>投稿・返信を送信するため、共通パスワードを入力してください。</p>
+    <label for="bb-password-input">パスワード</label>
+    <input
+      type="password"
+      id="bb-password-input"
+      autocomplete="off"
+      aria-describedby="bb-password-error"
+      required
+    >
+    <p id="bb-password-error" class="bb-password-error" role="alert" hidden>
+      パスワードを入力してください。
+    </p>
+    <div class="bb-password-actions">
+      <button type="button" id="bb-password-cancel">キャンセル</button>
+      <button type="submit">送信する →</button>
+    </div>
+  </form>
+</dialog>
 
 
 
@@ -1129,27 +1230,6 @@ footer{
 
 
   
-  async function requestPostPassword() {
-    const password = window.prompt(
-      "投稿・返信には共通パスワードが必要です。\nパスワードを入力してください。"
-    );
-
-    if (password === null) {
-      return null;
-    }
-
-    if (!password.trim()) {
-      alert("パスワードを入力してください。");
-      return null;
-    }
-
-    return password;
-  }
-
-
-  
-
-
 
 (() => {
   "use strict";
@@ -1159,32 +1239,104 @@ footer{
   const postForm = document.getElementById("bb-post-form");
   const refreshButton = document.getElementById("bb-refresh");
   const statusBox = document.getElementById("bb-status");
+  const passwordDialog = document.getElementById("bb-password-dialog");
+  const passwordForm = document.getElementById("bb-password-form");
+  const passwordInput = document.getElementById("bb-password-input");
+  const passwordError = document.getElementById("bb-password-error");
+  const passwordCancel = document.getElementById("bb-password-cancel");
 
-  if (!postList || !postForm || !refreshButton || !statusBox) {
+  if (
+    !postList || !postForm || !refreshButton || !statusBox ||
+    !passwordDialog || !passwordForm || !passwordInput ||
+    !passwordError || !passwordCancel
+  ) {
     return;
   }
 
+  let resolvePasswordRequest = null;
+
+  function finishPasswordRequest(password) {
+    if (!resolvePasswordRequest) return;
+
+    const resolve = resolvePasswordRequest;
+    resolvePasswordRequest = null;
+
+    if (passwordDialog.open) {
+      passwordDialog.close();
+    }
+
+    passwordInput.value = "";
+    passwordError.hidden = true;
+    resolve(password);
+  }
+
+  function requestPostPassword() {
+    passwordInput.value = "";
+    passwordError.hidden = true;
+
+    return new Promise((resolve) => {
+      resolvePasswordRequest = resolve;
+      passwordDialog.showModal();
+      passwordInput.focus();
+    });
+  }
+
+  passwordForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    if (!passwordInput.value.trim()) {
+      passwordError.hidden = false;
+      passwordInput.focus();
+      return;
+    }
+
+    finishPasswordRequest(passwordInput.value);
+  });
+
+  passwordCancel.addEventListener("click", () => {
+    finishPasswordRequest(null);
+  });
+
+  passwordDialog.addEventListener("close", () => {
+    finishPasswordRequest(null);
+  });
 
   async function apiRequest(path, options = {}) {
-    const response = await fetch(API_BASE + path, {
-      ...options,
-      headers: {
-        ...(options.body ? {
-          "Content-Type": "application/json"
-        } : {}),
-        ...options.headers
-      }
-    });
+    let response;
+
+    try {
+      response = await fetch(API_BASE + path, {
+        ...options,
+        headers: {
+          ...(options.body ? {
+            "Content-Type": "application/json"
+          } : {}),
+          ...options.headers
+        }
+      });
+    } catch {
+      throw new Error(
+        "通信に失敗しました。ネットワーク接続を確認して再度お試しください。"
+      );
+    }
 
     let data;
 
     try {
       data = await response.json();
     } catch {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("パスワードが正しくありません。もう一度お試しください。");
+      }
+
       throw new Error("サーバーから正しい応答を受信できませんでした。");
     }
 
     if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("パスワードが正しくありません。もう一度お試しください。");
+      }
+
       throw new Error(data.error || `HTTP ${response.status}`);
     }
 
@@ -1387,10 +1539,16 @@ footer{
       submitButton.textContent = "送信中...";
 
       try {
+        const password = await requestPostPassword();
+        if (password === null) return;
+
         await apiRequest(
           `/api/posts/${post.id}/replies`,
           {
             method: "POST",
+            headers: {
+              "X-Post-Password": password
+            },
             body: JSON.stringify({
               name,
               content: text
@@ -1500,8 +1658,14 @@ footer{
     submitButton.textContent = "送信中...";
 
     try {
+      const password = await requestPostPassword();
+      if (password === null) return;
+
       await apiRequest("/api/posts", {
         method: "POST",
+        headers: {
+          "X-Post-Password": password
+        },
         body: JSON.stringify({
           name,
           content

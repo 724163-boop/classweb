@@ -1124,16 +1124,37 @@ footer{
 </main>
 
 
-<!--test script-->
+<script>
 
-<!-- <script>
+
+
+  
+  async function requestPostPassword() {
+    const password = window.prompt(
+      "投稿・返信には共通パスワードが必要です。\nパスワードを入力してください。"
+    );
+
+    if (password === null) {
+      return null;
+    }
+
+    if (!password.trim()) {
+      alert("パスワードを入力してください。");
+      return null;
+    }
+
+    return password;
+  }
+
+
+  
+
 
 
 (() => {
   "use strict";
 
-  const API_BASE = "https://◯◯◯◯◯◯◯◯.workers.dev";
-
+  const API_BASE = "https://bulletin-api.724163.workers.dev";
   const postList = document.getElementById("bb-post-list");
   const postForm = document.getElementById("bb-post-form");
   const refreshButton = document.getElementById("bb-refresh");
@@ -1511,7 +1532,7 @@ footer{
 })();
 
 
-</script>  -->
+</script>
 
 
 
